@@ -1,0 +1,21 @@
+import { useEffect,useRef,useState } from 'react';
+import { Button,DatePicker,Drawer,Input,Pagination,Select,Switch,Tag } from 'antd';
+import { SearchOutlined,DownloadOutlined,CodeOutlined,MessageOutlined,FileOutlined,ApiOutlined,CheckOutlined } from '@ant-design/icons';
+import { useMonitor } from '../stores/monitor';
+import { useResource } from '../hooks/useResource';
+import { downloadJson,query } from '../services/api';
+import { ErrorNote,Json,NoData,Panel,Status,time,shortTime } from '../components/common';
+import type { MonitorEvent } from '../../../shared/types/Event';
+const names:Record<string,string>={message:'消息',tool:'工具调用',command:'终端命令',file:'文件变化',usage:'Token 用量',turn:'任务状态',approval:'审批 / 输入',session:'会话',context:'上下文',unknown:'未映射记录',system:'系统资源'};
+export function Timeline(){
+  const sessionId=useMonitor(s=>s.selectedSession);const [category,setCategory]=useState(''),[search,setSearch]=useState(''),[page,setPage]=useState(1),[follow,setFollow]=useState(true),[detail,setDetail]=useState<MonitorEvent|null>(null),[range,setRange]=useState<any>(null);
+  const [eventType,setEventType]=useState('');const live=useMonitor(s=>s.events);const ref=useRef<HTMLDivElement>(null);
+  const {data,error}=useResource('/events?'+query({sessionId,category,search,eventType,offset:(page-1)*40,limit:40,from:range?.[0]?.valueOf(),to:range?.[1]?.valueOf()}));
+  useEffect(()=>{if(follow&&page===1)ref.current?.scrollIntoView({behavior:'smooth',block:'start'});},[live.length,live[0]?.id,follow,page]);
+  const reset=(fn:(v:any)=>void)=>(v:any)=>{fn(v||'');setPage(1);};
+  return <><div className="page-intro"><h1>实时事件<span className="live-title-dot"/></h1><p>所有适配器使用同一份 JSON 协议。每个事件都可追溯到真实来源。</p></div><Panel title="活动时间线" extra={<div className="inline-actions"><span className="muted">跟随最新</span><Switch size="small" checked={follow} onChange={setFollow}/><Button icon={<DownloadOutlined/>} onClick={()=>void downloadJson('codex-events.json',data)}>导出此页</Button></div>}>
+    <div className="filter-bar"><Input aria-label="搜索事件" prefix={<SearchOutlined/>} placeholder="搜索消息、参数、输出…" allowClear value={search} onChange={e=>reset(setSearch)(e.target.value)} style={{width:260}}/><Select aria-label="事件类别" placeholder="全部类别" allowClear value={category||undefined} onChange={reset(setCategory)} style={{width:160}} options={Object.entries(names).map(([value,label])=>({value,label}))}/><Input aria-label="事件类型" placeholder="eventType 精确匹配" value={eventType} onChange={e=>reset(setEventType)(e.target.value)} style={{width:200}}/><DatePicker.RangePicker aria-label="事件日期范围" showTime value={range} onChange={v=>{setRange(v);setPage(1);}}/></div>
+    <ErrorNote error={error}/><div ref={ref} className="timeline-list">{data?.rows?.length?data.rows.map((e:MonitorEvent)=><button className="timeline-event" key={e.id} onClick={()=>setDetail(e)}><span className={'event-icon event-'+e.category}>{e.category==='message'?<MessageOutlined/>:e.category==='file'?<FileOutlined/>:e.category==='usage'?<ApiOutlined/>:e.category==='turn'?<CheckOutlined/>:<CodeOutlined/>}</span><div className="event-body"><div className="event-heading"><b>{e.eventType}</b><Tag>{e.source}</Tag>{e.payload.role&&<Tag>{e.payload.role}</Tag>}{e.status&&<Status value={e.status}/>}</div><p>{preview(e)}</p><small>{e.sessionId?.slice(0,8)||'系统级'} <span>·</span> {e.turnId?.slice(0,8)||'未提供轮次'} <span>·</span> #{e.sequence}</small></div><time>{shortTime(e.timestamp)}</time></button>):<NoData description="当前筛选条件暂无事件"/>}</div><div className="pagination"><Pagination current={page} total={data?.total||0} pageSize={40} showSizeChanger={false} onChange={setPage}/></div>
+  </Panel><Drawer title="事件详情 · 统一 JSON" width={Math.min(900,window.innerWidth-40)} open={!!detail} onClose={()=>setDetail(null)}>{detail&&<><p className="muted">{time(detail.timestamp)} · parser v{detail.parserVersion} · {detail.source}</p><Json value={detail} maxHeight={window.innerHeight-220}/></>}</Drawer></>;
+}
+function preview(e:MonitorEvent){const p=e.payload;return String(p.text||p.command||p.path||p.name||p.output||(p.total?`输入 ${p.total.input} · 缓存 ${p.total.cached} · 输出 ${p.total.output} · 累计 ${p.total.total}`:p.note||JSON.stringify(p))).slice(0,300);}

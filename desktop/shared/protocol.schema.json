@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:codex-monitor:protocol:1.0",
+  "title": "Codex Monitor JSON Protocol 1.0",
+  "type": "object",
+  "required": ["protocolVersion", "requestId", "timestamp", "ok", "data"],
+  "properties": {
+    "protocolVersion": { "const": "1.0" }, "requestId": { "type": "string" },
+    "timestamp": { "type": "integer", "description": "Unix epoch milliseconds" }, "ok": { "type": "boolean" }, "data": {},
+    "error": { "type": "object", "required": ["code", "message"], "properties": { "code": { "type": "string" }, "message": { "type": "string" } } },
+    "meta": { "type": "object", "properties": { "type": { "type": "string", "enum": ["hello", "event", "heartbeat", "resync.required"] } } }
+  },
+  "$defs": {
+    "MonitorEvent": { "type": "object", "required": ["id", "source", "timestamp", "category", "eventType", "payload", "parserVersion"], "properties": {
+      "id": { "type": "string" }, "source": { "enum": ["rollout", "local_db", "app_server", "windows", "git"] },
+      "sessionId": { "type": "string" }, "turnId": { "type": "string" }, "itemId": { "type": "string" },
+      "timestamp": { "type": "integer" }, "sequence": { "type": "integer", "minimum": 1 }, "category": { "type": "string" },
+      "eventType": { "type": "string" }, "status": { "type": "string" }, "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+      "payload": { "type": "object" }, "parserVersion": { "type": "integer" }
+    } }
+  }
+}

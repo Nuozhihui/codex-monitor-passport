@@ -1,0 +1,28 @@
+import { useState } from 'react';
+import { Button,Descriptions,Drawer,Input,Pagination,Select,Table,Tabs,Tag } from 'antd';
+import { SearchOutlined,ExportOutlined } from '@ant-design/icons';
+import { useResource } from '../hooks/useResource';
+import { useMonitor } from '../stores/monitor';
+import { query } from '../services/api';
+import { ErrorNote,formatNumber,Json,Panel,Source,Status,time } from '../components/common';
+import type { Session } from '../../../shared/types/Event';
+export function Sessions({openSession}:{openSession:(s:Session)=>void}){
+  const [search,setSearch]=useState(''),[status,setStatus]=useState(''),[origin,setOrigin]=useState(''),[project,setProject]=useState(''),[archived,setArchived]=useState(''),[sort,setSort]=useState('updatedAt'),[page,setPage]=useState(1);
+  const all=useMonitor(s=>s.sessions);const {data,error,loading}=useResource('/sessions?'+query({search,status,origin,project,archived,sort,offset:(page-1)*20,limit:20}));
+  const reset=(fn:(v:any)=>void)=>(v:any)=>{fn(v||'');setPage(1);};
+  return <><div className="page-intro"><h1>会话管理</h1><p>本机发现的全部会话与归档，保留来源、模型和状态证据。</p></div><Panel title="全部本地会话" extra={<span className="quiet-tag">{data?.total||0} SESSIONS</span>}>
+    <div className="filter-bar"><Input aria-label="搜索会话" prefix={<SearchOutlined/>} allowClear placeholder="搜索标题、项目、模型或 ID" value={search} onChange={e=>reset(setSearch)(e.target.value)} style={{width:280}}/><Select aria-label="状态筛选" placeholder="全部状态" allowClear value={status||undefined} onChange={reset(setStatus)} options={['RUNNING','WAITING','COMPLETED','FAILED','INTERRUPTED','UNKNOWN'].map(v=>({value:v,label:<Status value={v}/>}))} style={{width:155}}/><Select aria-label="来源筛选" placeholder="全部来源" allowClear value={origin||undefined} onChange={reset(setOrigin)} options={['Desktop','VS Code','CLI','Unknown'].map(v=>({value:v,label:v}))} style={{width:130}}/><Select aria-label="项目筛选" placeholder="全部项目" allowClear showSearch value={project||undefined} onChange={reset(setProject)} options={[...new Set(all.map(s=>s.project).filter(Boolean))].map(v=>({value:v,label:v}))} style={{width:160}}/><Select aria-label="归档筛选" value={archived} onChange={reset(setArchived)} options={[{value:'',label:'含归档'},{value:'false',label:'活跃目录'},{value:'true',label:'仅归档'}]} style={{width:110}}/><Select aria-label="排序" value={sort} onChange={reset(setSort)} options={[{value:'updatedAt',label:'最近活动'},{value:'createdAt',label:'创建时间'}]} style={{width:120}}/></div>
+    <ErrorNote error={error}/><Table<Session> loading={loading&&!data} rowKey="id" dataSource={data?.rows} pagination={false} scroll={{x:850}} onRow={r=>({onClick:()=>openSession(r),className:'clickable'})} columns={[{title:'会话',render:(_,r)=><div className="table-title"><b>{r.title}</b><small className="mono">{r.id}</small></div>},{title:'来源',dataIndex:'origin',render:v=><Source value={v}/>},{title:'状态',dataIndex:'status',render:v=><Status value={v}/>},{title:'项目',dataIndex:'project',ellipsis:true},{title:'模型',dataIndex:'model',render:v=>v||'未提供'},{title:'Token 记录值',render:(_,r)=><span className="mono">{formatNumber(r.tokens??r.recordedTokens)}</span>},{title:'最后活动',dataIndex:'updatedAt',render:time},{title:'',render:()=> <ExportOutlined/>}]}/><div className="pagination"><Pagination current={page} total={data?.total||0} pageSize={20} showSizeChanger={false} onChange={setPage}/></div>
+  </Panel></>;
+}
+export function SessionDetail({session,onClose}:{session:Session|null,onClose:()=>void}){
+  const [tab,setTab]=useState('overview'),[page,setPage]=useState(1);const id=session?.id;
+  const route=tab==='events'?'events':tab==='turns'?'turns':tab==='files'?'files':'history';
+  const {data,error}=useResource(id&&tab!=='overview'?`/sessions/${encodeURIComponent(id)}/${route}?limit=20&offset=${(page-1)*20}`:null);
+  const current=useMonitor(s=>s.sessions.find(v=>v.id===id))||session;
+  return <Drawer width={Math.min(1000,window.innerWidth-40)} title="会话详情" open={!!session} onClose={onClose} destroyOnHidden>
+    {current&&<><div className="detail-heading"><h2>{current.title}</h2><Status value={current.status}/><Source value={current.origin}/><Tag>{current.archived?'已归档':'本地会话'}</Tag></div><Tabs activeKey={tab} onChange={v=>{setTab(v);setPage(1);}} items={[{key:'overview',label:'概览'},{key:'events',label:'统一事件'},{key:'turns',label:'任务轮次'},{key:'history',label:'全部历史条目'},{key:'files',label:'文件修改'}]}/>
+    {tab==='overview'?<><Descriptions column={1} bordered size="small" items={[{key:'id',label:'Session / Thread ID',children:<code>{current.id}</code>},{key:'cwd',label:'工作目录',children:current.cwd||'未提供'},{key:'model',label:'模型 / 提供方',children:`${current.model||'未提供'} / ${current.provider||'未提供'}`},{key:'basis',label:'状态判定依据',children:current.statusBasis||'未提供明确状态事件'},{key:'source',label:'原始来源 / Originator',children:`${current.rawSource||'未提供'} / ${current.originator||'未提供'}`},{key:'created',label:'创建时间',children:time(current.createdAt)},{key:'updated',label:'最后活动',children:time(current.updatedAt)},{key:'approval',label:'审批策略',children:current.approvalPolicy||'未提供'}]}/><h3>完整可用元信息</h3><Json value={current}/></>:<><ErrorNote error={error}/>{data?.rows?.map((r:any,index:number)=><div className="history-item" key={r.id||r.item_id||index}><div className="history-item-head"><Tag>{r.eventType||r.item_type||r.status}</Tag><span className="muted mono">{time(r.timestamp||r.created_at_ms||r.started_at)}</span></div><Json value={r} maxHeight={320}/></div>)}<div className="pagination"><Pagination current={page} total={data?.total||0} pageSize={20} showSizeChanger={false} onChange={setPage}/></div><p className="muted">历史条目来自只读数据库；未公开 reasoning 内容已排除。</p></>}
+    </>}
+  </Drawer>;
+}

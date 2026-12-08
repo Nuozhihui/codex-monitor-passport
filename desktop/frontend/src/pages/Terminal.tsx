@@ -1,0 +1,14 @@
+import { useState } from 'react';
+import { Button,Input,Pagination,Tag } from 'antd';
+import { SearchOutlined,CodeOutlined,CopyOutlined,DownloadOutlined } from '@ant-design/icons';
+import { useMonitor } from '../stores/monitor';
+import { useResource } from '../hooks/useResource';
+import { api,downloadJson,query } from '../services/api';
+import { ErrorNote,NoData,Panel,Status,time } from '../components/common';
+export function Terminal(){
+  const sessionId=useMonitor(s=>s.selectedSession);const [page,setPage]=useState(1),[search,setSearch]=useState(''),[selected,setSelected]=useState<any>(null),[full,setFull]=useState('');
+  const {data,error}=useResource('/commands?'+query({sessionId,limit:30,offset:(page-1)*30}));const rows=(data?.rows||[]).filter((r:any)=>JSON.stringify(r.payload).toLowerCase().includes(search.toLowerCase()));const current=rows.find((r:any)=>r.id===selected?.id)||selected||rows[0];const p=current?.payload||{};
+  return <><div className="page-intro"><h1>终端监控</h1><p>只读展示记录中的命令和输出。这里不会执行命令，也不接管 Codex 的终端。</p></div><ErrorNote error={error}/><div className="terminal-layout"><Panel title="命令记录" extra={<span className="quiet-tag">{data?.total||0}</span>}><div className="filter-bar"><Input aria-label="搜索命令" prefix={<SearchOutlined/>} allowClear placeholder="筛选当前页命令与输出" value={search} onChange={e=>setSearch(e.target.value)}/></div><div className="command-list">{rows.map((r:any)=><button key={r.id} className={current?.id===r.id?'selected':''} onClick={()=>{setSelected(r);setFull('');}}><div><CodeOutlined/><Status value={r.status}/></div><code>{r.payload.command||r.payload.name||'命令未提供'}</code><small>{time(r.timestamp)}</small></button>)}</div><div className="pagination"><Pagination simple current={page} total={data?.total||0} pageSize={30} onChange={v=>{setPage(v);setSelected(null);setFull('');}}/></div></Panel><Panel title="记录输出" extra={current&&<div className="inline-actions"><Button size="small" icon={<CopyOutlined/>} onClick={()=>void navigator.clipboard.writeText(full||p.output||'')}>复制</Button><Button size="small" icon={<DownloadOutlined/>} onClick={()=>void downloadJson('command-record.json',current)}>JSON</Button></div>}>
+      {current?<><div className="terminal-meta"><Tag>{p.exitCode===undefined?'退出码未提供':'exit '+p.exitCode}</Tag><Tag>{p.durationMs===undefined?'耗时未提供':(p.durationMs/1000).toFixed(2)+' s'}</Tag><span>{p.cwd||'CWD 未提供'}</span></div><div className="terminal-screen"><div className="terminal-prompt"><span>❯</span> {p.command||'命令未提供'}</div><pre>{full||p.output||'源记录尚未提供输出。可在会话历史条目或实时工具输出中查询。'}</pre></div>{p.outputRef&&!full&&<Button onClick={()=>void api('/outputs/'+p.outputRef).then(v=>setFull(v.text))}>载入完整输出（当前显示前 64K 字符）</Button>}<p className="muted fine-print">STDOUT / STDERR 仅在来源明确区分时才能区分；当前 aggregatedOutput 是原始合并记录。</p></>:<NoData description="尚无可用命令记录"/>}
+    </Panel></div></>;
+}

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI Passport · Wi-Fi</title>
+<style>
+:root{font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#1c1c1e;background:#f2f2f7;color-scheme:light}*{box-sizing:border-box}body{margin:0;padding:32px 18px}main{max-width:420px;margin:auto}h1{font-size:30px;letter-spacing:-1px;margin:10px 0}p{line-height:1.6;color:#63636c}small{color:#73737d;line-height:1.6}section{background:white;border-radius:22px;padding:22px;margin:20px 0}.tag{font-size:12px;font-weight:700;letter-spacing:2px;color:#007aff}label{display:block;font-size:14px;margin:16px 0 6px}input{width:100%;padding:14px;border:1px solid #d9d9df;border-radius:12px;font:inherit;background:#fafafa}button{width:100%;padding:15px;border:0;border-radius:13px;background:#007aff;color:white;font:600 16px inherit;margin-top:22px}button:disabled{opacity:.55}#status{white-space:pre-line;margin:0;color:#1c1c1e}#address{display:block;color:#007aff;margin-top:12px;overflow-wrap:anywhere}#result[hidden]{display:none}.tip{padding:0 5px}#password-toggle{width:auto;background:transparent;color:#007aff;font-size:14px;padding:4px;margin:8px 0 0}a{color:#007aff}
+</style>
+<main><span class="tag">FOLOTOY · AI PASSPORT</span><h1>让数据，随身可见。</h1><p>连接电脑所在的 2.4 GHz Wi-Fi。<br>手机暂时保持连接卡片热点。</p>
+<section><form id="form"><label for="ssid">Wi-Fi 名称</label><input id="ssid" required autocomplete="off" placeholder="与电脑连接同一局域网" maxlength="32"><label for="password">Wi-Fi 密码</label><input id="password" type="password" autocomplete="new-password" maxlength="63"><button id="password-toggle" type="button">显示密码</button><button id="save" type="submit">保存并连接</button></form></section>
+<section id="result" hidden aria-live="polite"><h3 id="heading">正在连接</h3><p id="status"></p><a id="address" hidden></a></section>
+<p class="tip"><small>192.168.4.1 是卡片临时热点地址。<br>连接成功后，热点仍保留最多 5 分钟。手机切回家里／办公 Wi-Fi 后，请使用新的设备地址。</small></p></main>
+<script>
+'use strict';
+const token='__SETUP_TOKEN__';
+const form=document.getElementById('form'),ssid=document.getElementById('ssid'),password=document.getElementById('password'),save=document.getElementById('save'),result=document.getElementById('result'),heading=document.getElementById('heading'),status=document.getElementById('status'),address=document.getElementById('address'),toggle=document.getElementById('password-toggle');
+let timer,polls=0;
+const headers={'Content-Type':'application/json','X-Folo-Setup':token};
+toggle.onclick=()=>{password.type=password.type==='password'?'text':'password';toggle.textContent=password.type==='password'?'显示密码':'隐藏密码';};
+async function poll(){
+ try{
+  const res=await fetch('/setup/status',{headers:{'X-Folo-Setup':token},cache:'no-store'});
+  if(!res.ok)throw Error('连接卡片热点已中断，请重新连接，或查看卡片上的新地址。');
+  const value=await res.json();
+  if(value.state==='connected'&&/^\d{1,3}(\.\d{1,3}){3}$/.test(value.ip)){
+   heading.textContent='连接成功';status.textContent='卡片已经加入 Wi-Fi。\n下一步：手机切回同一 Wi-Fi，再打开下面的新地址；电脑端扫描卡片并发起配对。';
+   address.href='http://'+value.ip+'/';address.textContent=address.href;address.hidden=false;save.disabled=false;password.value='';return;
+  }
+  heading.textContent=value.state==='retrying'?'连接尚未成功':'正在连接';
+  status.textContent=value.message||'请稍候，热点会继续保留。';
+  if(++polls<60)timer=setTimeout(poll,2000);
+  else{save.disabled=false;status.textContent+='\n可以修改网络名称或密码后重试。';}
+ }catch(error){save.disabled=false;heading.textContent='请检查手机连接';status.textContent=error.message||'请重新连接卡片热点并刷新。';}
+}
+form.onsubmit=async event=>{
+ event.preventDefault();clearTimeout(timer);polls=0;result.hidden=false;address.hidden=true;heading.textContent='正在保存';
+ const size=value=>new TextEncoder().encode(value).length;
+ if(size(ssid.value)<1||size(ssid.value)>32||!(size(password.value)===0||(size(password.value)>=8&&size(password.value)<=63))){status.textContent='Wi-Fi 名称最多 32 字节；密码为 8–63 字节，无密码网络请留空。';return;}
+ save.disabled=true;status.textContent='请保持连接卡片热点，不要关闭本页。';
+ try{
+  const res=await fetch('/setup',{method:'POST',headers,body:JSON.stringify({ssid:ssid.value,password:password.value})});
+  if(!res.ok)throw Error(res.status===403?'配网窗口已关闭，请在卡片上重新开启。':'保存失败，请检查 Wi-Fi 名称和密码。');
+  heading.textContent='正在连接';timer=setTimeout(poll,1500);
+ }catch(error){save.disabled=false;heading.textContent='尚未保存';status.textContent=error.message||'请检查是否仍连接卡片热点。';}
+};
+</script></html>
