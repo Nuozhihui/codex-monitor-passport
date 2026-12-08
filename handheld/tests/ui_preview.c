@@ -58,10 +58,12 @@ int main(int argc,char **argv)
     assert(visible_text(lv_screen_active(),"解除这台电脑"));assert(!visible_text(lv_screen_active(),"声音提示"));
     c.pending.state=LAN_PAIR_PENDING;monitor_ui_render(&c,&v,2000);lv_refr_now(d);assert(visible_text(lv_screen_active(),"确认码"));
     c.pending.state=LAN_PAIR_NONE;v.confirm_forget=false;
-    monitor_ui_set_theme(false);monitor_ui_render(&c,&v,2000);lv_refr_now(d);write_frame(argv[1],"settings-light");
+    v.settings.dark_theme=false;monitor_ui_set_theme(false);monitor_ui_render(&c,&v,2000);lv_refr_now(d);write_frame(argv[1],"settings-light");
+    assert(visible_text(lv_screen_active(),"浅色"));
     v.menu=false;v.page=MONITOR_HOME;monitor_ui_render(&c,&v,2000);lv_refr_now(d);write_frame(argv[1],"home-light");
-    monitor_ui_set_theme(true);v.page=MONITOR_TASKS;c.snapshot.count=8;c.snapshot.selected=6;
+    v.settings.dark_theme=true;monitor_ui_set_theme(true);v.page=MONITOR_TASKS;c.snapshot.count=8;c.snapshot.selected=6;
     for(unsigned i=2;i<8;++i)c.snapshot.tasks[i]=c.snapshot.tasks[i%2];
+    strcpy(c.snapshot.tasks[6].status,"RUNNING");strcpy(c.snapshot.tasks[7].status,"WAITING");
     monitor_ui_render(&c,&v,2000);lv_refr_now(d);write_frame(argv[1],"tasks-many");
     monitor_ui_set_awake(false);lv_tick_inc(60000);monitor_ui_set_awake(true);
     monitor_ui_render(&c,&v,2000);lv_refr_now(d);

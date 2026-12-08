@@ -16,6 +16,7 @@
 | --- | --- |
 | `CodexMonitor-win-x64.zip` | Windows 10/11 x64 便携客户端，含 Node 运行时，无需安装开发依赖 |
 | `AI-Passport-handheld-1.3.0.zip` | 完整固件、app-only 固件、清单、刷写说明与校验值 |
+| `codex-handheld-1.3.0-full.bin` | 完整固件单文件，首次安装时从 `0x0` 写入；配套 `.sha256` 用于校验 |
 | `SHA256SUMS.txt` | 下载文件 SHA-256 校验值 |
 
 1. 将电脑客户端 ZIP **完整解压**到可写目录，双击 `启动监控客户端.cmd`。
@@ -27,6 +28,18 @@
 
 刷写前请读 [固件使用说明](docs/firmware.md)；完整镜像和 app-only 的起始地址不同。
 更多操作见 [上手指南](docs/getting-started.md)。
+
+## 图文预览
+
+以下为实际界面源码渲染的示意，使用示例数据，非实机照片。
+
+| 任务与状态 | 进展与用量 |
+| --- | --- |
+| ![主页和任务列表](docs/images/gallery/01-overview.png) | ![进展和用量详情](docs/images/gallery/02-details.png) |
+
+| 配网与实体确认 | 深浅外观和设置 |
+| --- | --- |
+| ![电脑发起、卡片确认的配对流程](docs/images/gallery/03-pairing.png) | ![深色与浅色设置](docs/images/gallery/04-settings.png) |
 
 ## 能看到什么
 

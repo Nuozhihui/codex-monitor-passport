@@ -1,6 +1,8 @@
 # 固件下载与写入
 
 从本仓库 Releases 下载 `AI-Passport-handheld-1.3.0.zip`，解压后先核对 `SHA256SUMS.txt`。
+只需完整镜像时，可直接下载 [`codex-handheld-1.3.0-full.bin`](https://github.com/Nuozhihui/codex-monitor-passport/releases/download/v1.3.0/codex-handheld-1.3.0-full.bin)
+及同名 `.sha256`；该单文件与固件包内完整镜像字节一致。
 适用设备为本项目的 FoloToy AI Passport，ESP32-C3、8 MB Flash；其他型号不可直接写入。
 
 | 文件 | 起始地址 | 用途 |
